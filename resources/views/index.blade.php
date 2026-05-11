@@ -9,8 +9,7 @@
 body{background:#f4f6f8}.header{background:#222;color:white;padding:18px;text-align:center}
 .bar{background:#28c940;color:white;text-align:center;padding:8px;font-weight:bold}
 .box{background:white;border:3px solid #198754;border-radius:8px;padding:30px;margin-top:20px}
-.card-box{
-    border:2px solid #5577aa;border-radius:10px;padding:25px;height:420px;display:flex;flex-direction:column;}
+.card-box{border:2px solid #5577aa;border-radius:10px;padding:25px;height:420px;display:flex;flex-direction:column}
 #qrcode{display:flex;justify-content:center;margin-top:15px}
 </style>
 </head>
@@ -55,14 +54,25 @@ body{background:#f4f6f8}.header{background:#222;color:white;padding:18px;text-al
 <script>
 let hasilQR = "";
 
-function buatQR(jenis, isi, subject="", pesan="") {
-    hasilQR = jenis==="Email"
-        ? `mailto:${isi}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(pesan)}`
-        : jenis==="WhatsApp"
-        ? `https://wa.me/${isi}?text=${encodeURIComponent(pesan)}`
-        : isi;
+function buatQR(jenis, isi, subject="", pesan="", metode="", nominal="") {
+    let isiSimpan = "";
 
-    let isiSimpan = subject || pesan ? `${isi} | ${subject} | ${pesan}` : isi;
+    if (jenis==="Email") {
+        hasilQR = `mailto:${isi}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(pesan)}`;
+        isiSimpan = `${isi} | ${subject} | ${pesan}`;
+    } else if (jenis==="WhatsApp") {
+        hasilQR = `https://wa.me/${isi}?text=${encodeURIComponent(pesan)}`;
+        isiSimpan = `${isi} | ${pesan}`;
+    } else if (jenis==="Payment") {
+        if (metode==="DANA") hasilQR = "https://link.dana.id/";
+        else if (metode==="OVO") hasilQR = "https://www.ovo.id/";
+        else if (metode==="GoPay") hasilQR = "https://gopay.co.id/";
+
+        isiSimpan = `Payment | ${metode} | Rp${nominal}`;
+    } else {
+        hasilQR = isi;
+        isiSimpan = isi;
+    }
 
     qrcode.innerHTML = "";
     new QRCode(qrcode, { text: hasilQR, width: 200, height: 200 });
@@ -102,12 +112,23 @@ function FormQR() {
     const [isi,setIsi] = React.useState("");
     const [subject,setSubject] = React.useState("");
     const [pesan,setPesan] = React.useState("");
+    const [metode,setMetode] = React.useState("");
+    const [nominal,setNominal] = React.useState("");
 
     function proses(e) {
         e.preventDefault();
-        if (!jenis || !isi) return alert("Jenis QR dan isi wajib diisi!");
+
+        if (!jenis) return alert("Pilih jenis QR!");
+
+        if (jenis==="Payment") {
+            if (!metode || !nominal) return alert("Metode pembayaran dan nominal wajib diisi!");
+            return buatQR(jenis, "", "", "", metode, nominal);
+        }
+
+        if (!isi) return alert("Isi wajib diisi!");
         if (jenis==="Email" && (!subject || !pesan)) return alert("Subject dan message wajib diisi!");
         if (jenis==="WhatsApp" && !pesan) return alert("Message WhatsApp wajib diisi!");
+
         buatQR(jenis, isi, subject, pesan);
     }
 
@@ -115,17 +136,39 @@ function FormQR() {
         <form onSubmit={proses}>
             <select className="form-select mb-3" value={jenis} onChange={e=>setJenis(e.target.value)}>
                 <option value="">-- Pilih Jenis QR --</option>
-                {["Email","WhatsApp","Link Web","Pendaftaran","Teks","Payment"].map(x=><option key={x}>{x}</option>)}
+                {["Email","WhatsApp","Link Web","Pendaftaran","Teks","Payment"].map(x=><option key={x} value={x}>{x}</option>)}
             </select>
 
-            {jenis && <input className="form-control mb-3" placeholder="Masukkan email, nomor WA, link, teks, payment, atau link pendaftaran" value={isi} onChange={e=>setIsi(e.target.value)} />}
-            {jenis==="Email" && <input className="form-control mb-3" placeholder="Subject" value={subject} onChange={e=>setSubject(e.target.value)} />}
-            {(jenis==="Email" || jenis==="WhatsApp") && <input className="form-control mb-3" placeholder="Message" value={pesan} onChange={e=>setPesan(e.target.value)} />}
+            {jenis && jenis!=="Payment" &&
+                <input className="form-control mb-3" placeholder="Masukkan email, nomor WA, link, teks, atau link pendaftaran" value={isi} onChange={e=>setIsi(e.target.value)} />
+            }
+
+            {jenis==="Payment" &&
+                <>
+                    <select className="form-select mb-3" value={metode} onChange={e=>setMetode(e.target.value)}>
+                        <option value="">-- Pilih Metode Pembayaran --</option>
+                        <option>DANA</option>
+                        <option>OVO</option>
+                        <option>GoPay</option>
+                    </select>
+
+                    <input type="number" className="form-control mb-3" placeholder="Masukkan nominal" value={nominal} onChange={e=>setNominal(e.target.value)} />
+                </>
+            }
+
+            {jenis==="Email" &&
+                <input className="form-control mb-3" placeholder="Subject" value={subject} onChange={e=>setSubject(e.target.value)} />
+            }
+
+            {(jenis==="Email" || jenis==="WhatsApp") &&
+                <input className="form-control mb-3" placeholder="Message" value={pesan} onChange={e=>setPesan(e.target.value)} />
+            }
 
             <button className="btn btn-primary w-100">Generate QR</button>
         </form>
     );
 }
+
 ReactDOM.createRoot(document.getElementById("reactForm")).render(<FormQR />);
 </script>
 
